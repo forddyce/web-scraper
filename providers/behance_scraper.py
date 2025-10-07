@@ -1,13 +1,6 @@
-#!/usr/bin/env python3
-"""
-Behance provider for the web scraper
-Handles Behance-specific data extraction using JSON parsing
-"""
-
 import time
 import re
 import json
-from selenium.common.exceptions import WebDriverException
 
 def extract_behance_users(driver, query, page_num=1):
     """Extract user data from a Behance search page using JSON parsing"""
@@ -20,7 +13,6 @@ def extract_behance_users(driver, query, page_num=1):
         
         page_source = driver.page_source
         
-        # Find all script tags with type="application/json"
         json_scripts = re.findall(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', page_source, re.DOTALL)
         
         users_data = []
@@ -29,7 +21,6 @@ def extract_behance_users(driver, query, page_num=1):
             try:
                 data = json.loads(script_content)
                 
-                # Check if this JSON has the search.users.search.nodes structure
                 if (isinstance(data, dict) and 
                     'search' in data and 
                     isinstance(data['search'], dict) and
@@ -44,7 +35,6 @@ def extract_behance_users(driver, query, page_num=1):
                     
                     for node in nodes:
                         try:
-                            # Extract basic profile data
                             profile_record = {
                                 'name': node.get('displayName', '').strip(),
                                 'email': None,  # Behance doesn't expose emails publicly
@@ -64,21 +54,18 @@ def extract_behance_users(driver, query, page_num=1):
                                 }
                             }
                             
-                            # Get profile image
                             if 'images' in node and 'allAvailable' in node['images']:
                                 for img in node['images']['allAvailable']:
                                     if img.get('width') == 100:
                                         profile_record['profileImage'] = img.get('url', '')
                                         break
                             
-                            # Add freelance info if available
                             if 'freelanceProjectUserInfo' in node:
                                 profile_record['freelanceInfo'] = {
                                     'completedProjectCount': node['freelanceProjectUserInfo'].get('completedProjectCount', 0),
                                     'reviews': node['freelanceProjectUserInfo'].get('reviews', [])
                                 }
                             
-                            # Only add if we have valid data
                             if profile_record['name'] and profile_record['profile_link']:
                                 users_data.append(profile_record)
                                 print(f"✅ Extracted: {profile_record['name']} (@{profile_record['username']})")
@@ -87,7 +74,7 @@ def extract_behance_users(driver, query, page_num=1):
                             print(f"❌ Error extracting user data: {e}")
                             continue
                     
-                    break  # Found the right JSON, no need to check others
+                    break
                     
             except json.JSONDecodeError:
                 continue
@@ -122,7 +109,6 @@ def process_profiles(driver, provider_config, search_url, role_type, max_profile
             print(f"No more users found on page {page_num}. Stopping pagination.")
             break
         
-        # Add new users (avoid duplicates)
         new_users_count = 0
         for user in page_users:
             # Check if we already have this profile

@@ -1,6 +1,5 @@
 import time
 import re
-import json
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
@@ -47,20 +46,16 @@ def setup_driver():
 
 def is_valid_profile_data(profile, config):
     """Validate profile data against business rules"""
-    # Check if name exists and is valid
     if not profile.get('name') or not is_valid_name(profile['name'], config):
         return False
     
-    # Check for placeholder emails
     email = profile.get('email', '')
     if email and email.lower() in ('test@test.com', 'placeholder@example.com', 'example@example.com'):
         return False
     
-    # Check if profile link exists
     if not profile.get('profile_link'):
         return False
     
-    # Check role type matches expected roles
     role_type = profile.get('role_type', '').lower()
     expected_roles = ['video editor', 'thumbnail designer']
     if not any(expected_role in role_type for expected_role in expected_roles):
@@ -94,21 +89,17 @@ def collect_profile_urls(driver, provider_config, search_url, required_role):
     print(f"\n--- Harvesting URLs for {required_role} on {provider_config['name']} ---")
     print(f"Searching URL: {search_url}")
     
-    # Check if we have a specialized provider for this URL
     provider_name, provider_funcs = get_provider_for_url(search_url)
     if provider_name and provider_funcs:
         print(f"Using specialized provider: {provider_name}")
         return provider_funcs['process_profiles'](driver, provider_config, search_url, required_role)
     
-    # Fall back to traditional scraping for other platforms
     driver.get(search_url)
     
-    # Add some debugging
     print(f"Page title: {driver.title}")
     print(f"Current URL: {driver.current_url}")
     
     try:
-        # Wait for page to load
         WebDriverWait(driver, 15).until(
             EC.presence_of_element_located((By.TAG_NAME, 'body'))
         )
@@ -117,7 +108,6 @@ def collect_profile_urls(driver, provider_config, search_url, required_role):
         # Additional wait for dynamic content
         time.sleep(3)
         
-        # Try to find elements with any of the selectors
         selectors = [s.strip() for s in provider_config['profile_selector'].split(',')]
         found_elements = False
         
@@ -138,7 +128,6 @@ def collect_profile_urls(driver, provider_config, search_url, required_role):
         print(f"Timeout waiting for page to load")
         print("Checking if page loaded with alternative selectors...")
         
-        # Try to find any links as fallback
         all_links = driver.find_elements(By.TAG_NAME, 'a')
         print(f"Total links found on page: {len(all_links)}")
         
@@ -150,7 +139,6 @@ def collect_profile_urls(driver, provider_config, search_url, required_role):
     
     profile_links = set()
     
-    # Split multiple selectors by comma and try each one
     selectors = [s.strip() for s in provider_config['profile_selector'].split(',')]
     
     for selector in selectors:
@@ -161,8 +149,7 @@ def collect_profile_urls(driver, provider_config, search_url, required_role):
             for element in link_elements:
                 href = element.get_attribute('href')
                 if href:
-                    # Clean the URL and add to set
-                    clean_url = href.split('?')[0]  # Remove query parameters
+                    clean_url = href.split('?')[0] 
                     profile_links.add(clean_url)
                     
         except Exception as e:
@@ -171,14 +158,12 @@ def collect_profile_urls(driver, provider_config, search_url, required_role):
     
     print(f"Found {len(profile_links)} unique potential profiles across all selectors.")
     
-    # If still no profiles found, try a more generic approach
     if len(profile_links) == 0:
         print("No profiles found with configured selectors. Trying generic approach...")
         try:
             all_links = driver.find_elements(By.TAG_NAME, 'a')
             print(f"Found {len(all_links)} total links on page")
             
-            # Look for links that might be profiles based on URL patterns
             for link in all_links:
                 href = link.get_attribute('href')
                 if href and any(pattern in href.lower() for pattern in ['/user', '/profile', '/creative', '/member']):
@@ -202,7 +187,6 @@ def extract_profile_data(driver, profile_link, role_type):
         
         full_name = "Unknown"
         try:
-            # Try multiple selectors for name extraction
             name_selectors = [
                 'h1.Profile-name', 
                 'h1[data-test="profile-name-text"]',
@@ -222,7 +206,6 @@ def extract_profile_data(driver, profile_link, role_type):
                     continue
                     
         except NoSuchElementException:
-            # Fallback to page title
             if driver.title:
                 full_name = driver.title.split('|')[0].strip()
         
@@ -275,33 +258,25 @@ def run_scraper():
     
     try:
         for provider in CONFIG.get('providers', []):
-            # Skip disabled providers
             if not provider.get('enabled', True):
                 print(f"Skipping disabled provider: {provider['name']}")
                 continue
-                
-            provider_name = provider['name']
             
             for role_type, query in provider['role_queries'].items():
                 
                 search_url = f"{provider['base_url']}{provider['search_template']}{query.replace(' ', '+')}"
                 
-                # Check if we have a specialized provider for this URL
                 provider_module_name, provider_funcs = get_provider_for_url(search_url)
                 
                 if provider_module_name and provider_funcs:
                     print(f"Using specialized provider: {provider_module_name}")
-                    # Try to pass max_profiles_per_role, fall back if the function doesn't accept it
                     try:
                         profile_data = provider_funcs['process_profiles'](driver, provider, search_url, role_type, max_profiles_per_role)
                     except TypeError:
-                        # Fall back to old signature
                         profile_data = provider_funcs['process_profiles'](driver, provider, search_url, role_type)
                 else:
-                    # Fall back to traditional method
                     profile_data = collect_profile_urls(driver, provider, search_url, role_type)
                 
-                # Handle provider modules that return complete profile objects
                 if isinstance(profile_data, list) and profile_data and isinstance(profile_data[0], dict):
                     print(f"Processing {len(profile_data)} complete profiles...")
                     
@@ -313,7 +288,6 @@ def run_scraper():
                             
                         total_profiles_processed += 1
                         
-                        # Validate profile data
                         if is_valid_profile_data(profile, CONFIG):
                             SCRAPED_DATA[profile_link] = profile
                             total_successful_scrapes += 1
@@ -325,7 +299,6 @@ def run_scraper():
                             print(f"\n🎉 Target of {target_profiles} profiles reached! Stopping scraper.")
                             break
                 
-                # Handle traditional scraping for other platforms
                 else:
                     profile_links = profile_data if isinstance(profile_data, set) else set()
                     print(f"Starting detailed extraction for {len(profile_links)} profiles...")

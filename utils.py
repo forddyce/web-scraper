@@ -54,7 +54,6 @@ def write_to_csv(data: List[Dict[str, str]], config: Dict[str, Any], filename: s
         print("No valid data to write to CSV.")
         return
 
-    # Use columns from config, fallback to basic columns
     fieldnames = config.get('csv_columns', ['name', 'email', 'profile_link', 'role_type'])
     
     try:
@@ -62,7 +61,6 @@ def write_to_csv(data: List[Dict[str, str]], config: Dict[str, Any], filename: s
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames, extrasaction='ignore')
             writer.writeheader()
             
-            # Extract only the required columns
             filtered_data = []
             for profile in data:
                 filtered_profile = {}
