@@ -1,0 +1,27 @@
+{
+    "target_profiles": 100,
+    "max_profiles_per_role": 50,
+    "providers": [
+        {
+            "name": "Behance",
+            "enabled": true,
+            "provider_module": "behance",
+            "base_url": "https://www.behance.net/search/users",
+            "search_template": "?search=",
+            "role_queries": {
+                "Video Editor": "video editor",
+                "Thumbnail Designer": "thumbnail designer"
+            },
+            "profile_selector": "[data-test-id='user-card'] a, .user-card a, .rf-user-card a",
+            "wait_for_element": "[data-test-id='user-card'], .user-card, .rf-user-card"
+        }
+    ],
+    "invalid_name_keywords": [
+        "Studio", "Media", "Agency", "Productions", "Designs", "Labs", 
+        "Official", "Channel", "Team", "LLC", "Inc", "Ltd", "Pvt", 
+        "GmbH", "PLC", "Co", "Company", "Group", "Design", "Graphics",
+        "Creative", "Solutions", "Services", "Digital", "Art", "Web"
+    ],
+    "invalid_name_prefix": "The ",
+    "csv_columns": ["name", "email", "profile_link", "role_type"]
+}
